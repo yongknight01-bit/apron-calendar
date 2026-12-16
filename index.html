@@ -194,6 +194,7 @@
       const STORAGE_KEY = 'apron_team1_shifts_v1';
       const THEME_KEY = 'apron_team1_dark_v1';
       const SYNC_KEY = 'apron_team1_sync_v1';
+      const PENDING_KEY = 'apron_team1_pending_v1'; // 시트에 아직 저장 안 된 날짜
       const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
       const DEFAULT_SYNC = {
@@ -218,12 +219,14 @@
       let selectedDateKey = null;
       let darkMode = false;
       let overrides = {};
+      let pending = {};
       let syncConfig = { ...DEFAULT_SYNC };
 
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) overrides = JSON.parse(saved) || {};
         darkMode = localStorage.getItem(THEME_KEY) === '1';
+        pending = JSON.parse(localStorage.getItem(PENDING_KEY) || '{}') || {};
         const savedSync = localStorage.getItem(SYNC_KEY);
         if (savedSync) {
           const parsed = JSON.parse(savedSync);
@@ -233,6 +236,10 @@
 
       function saveOverrides() {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(overrides)); } catch (e) {}
+      }
+
+      function savePending() {
+        try { localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch (e) {}
       }
 
       function saveSyncConfig() {
@@ -410,6 +417,8 @@
           workHours: st.workHours,
           memo: st.memo
         };
+        pending[dateKey] = true;
+        savePending();
         setSyncBadge('syncing', '동기화 중');
         try {
           const res = await fetch(syncConfig.url, {
@@ -419,13 +428,29 @@
           });
           const json = await res.json();
           if (json && json.ok) {
+            delete pending[dateKey];
+            savePending();
             setSyncBadge('synced', '시트 연동됨');
           } else {
             setSyncBadge('error', '권한/키 오류');
             showToast(json && json.error ? `시트 저장 실패: ${json.error}` : '시트 저장 실패');
           }
         } catch (e) {
-          setSyncBadge('error', '오프라인');
+          setSyncBadge('error', '오프라인 (재시도 대기)');
+        }
+      }
+
+      // 시트에 저장 못 한 날짜를 다시 전송
+      let flushing = false;
+      async function flushPending() {
+        if (flushing || !syncConfig.url || !syncConfig.url.startsWith('https://')) return;
+        flushing = true;
+        try {
+          for (const key of Object.keys(pending)) {
+            await pushDayToSheet(key, !overrides[key]);
+          }
+        } finally {
+          flushing = false;
         }
       }
 
@@ -436,11 +461,18 @@
           const res = await fetch(syncConfig.url);
           const json = await res.json();
           if (json && json.ok && json.overrides) {
+            // 시트에 아직 못 올린 내 변경은 덮어쓰지 않고 유지
+            const keep = {};
+            Object.keys(pending).forEach(k => { keep[k] = overrides[k]; });
             overrides = json.overrides;
+            Object.keys(keep).forEach(k => {
+              if (keep[k] === undefined) delete overrides[k]; else overrides[k] = keep[k];
+            });
             saveOverrides();
             render();
             setSyncBadge('synced', '시트 연동됨');
             if (!silent) showToast('Google 시트 최신 일정으로 동기화했습니다.');
+            flushPending();
           } else {
             setSyncBadge('error', '응답 오류');
             if (!silent) showToast('시트 데이터를 읽지 못했습니다.');
@@ -874,6 +906,7 @@
         if (e.target === document.getElementById('editModal')) closeModal();
       });
 
+      window.addEventListener('online', flushPending);
       applyTheme();
       render();
       if (syncConfig.url) {

@@ -16,3 +16,8 @@
 - 달력 계산 기준: 2026-12-01 = 휴, 순환은 휴 → 주 → 야 → 조.
 
 GitHub Pages로 배포된 정적 페이지입니다.
+
+## 스타일 수정 시 참고
+Tailwind CDN 대신 미리 빌드한 CSS를 `index.html`의 `<style>`에 인라인해 두었습니다(로딩 속도 개선).
+클래스를 새로 추가/변경했다면 아래로 다시 빌드해 `<style>` 내용을 교체하세요.
+`npx tailwindcss@3.4.17 -c tailwind.config.js -i in.css -o out.css --minify` (`content: ['index.html']`, `in.css`는 `@tailwind base/components/utilities`)

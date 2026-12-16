@@ -458,7 +458,7 @@
         if (!syncConfig.url || !syncConfig.url.startsWith('https://')) return;
         setSyncBadge('syncing', '불러오는 중');
         try {
-          const res = await fetch(syncConfig.url);
+          const res = await fetch(syncConfig.url + '?token=' + encodeURIComponent(syncConfig.secret || ''));
           const json = await res.json();
           if (json && json.ok && json.overrides) {
             // 시트에 아직 못 올린 내 변경은 덮어쓰지 않고 유지
@@ -719,7 +719,7 @@
       function updateCsvUrlPreview() {
         const url = document.getElementById('syncUrlInput').value.trim();
         const el = document.getElementById('liveCsvUrlPreview');
-        el.textContent = url ? `${url}?format=csv` : 'URL을 입력하면 자동 생성됩니다.';
+        el.textContent = url ? `${url}?format=csv&month=YYMM&token=읽기전용키` : 'URL을 입력하면 자동 생성됩니다.';
       }
 
       function openSyncModal() {

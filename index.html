@@ -906,6 +906,28 @@
         if (e.target === document.getElementById('editModal')) closeModal();
       });
 
+      // 달력을 좌우로 밀어 월 이동 (왼쪽 = 다음 달, 오른쪽 = 이전 달)
+      const swipeArea = document.getElementById('calendarCard');
+      let touchStart = null;
+      let swipedAt = 0;
+      swipeArea.style.touchAction = 'pan-y pinch-zoom';
+      swipeArea.addEventListener('touchstart', e => {
+        touchStart = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+      }, { passive: true });
+      swipeArea.addEventListener('touchend', e => {
+        if (!touchStart) return;
+        const dx = e.changedTouches[0].clientX - touchStart.x;
+        const dy = e.changedTouches[0].clientY - touchStart.y;
+        touchStart = null;
+        if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        swipedAt = Date.now();
+        document.getElementById(dx < 0 ? 'nextMonthBtn' : 'prevMonthBtn').click();
+      }, { passive: true });
+      // 밀다가 날짜 입력창이 열리지 않도록 직후의 터치 클릭은 무시
+      swipeArea.addEventListener('click', e => {
+        if (Date.now() - swipedAt < 400) { e.stopPropagation(); e.preventDefault(); }
+      }, true);
+
       window.addEventListener('online', flushPending);
       applyTheme();
       render();
